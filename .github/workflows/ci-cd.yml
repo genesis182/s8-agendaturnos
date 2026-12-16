@@ -1,0 +1,106 @@
+name: CI/CD AgendaTurnos
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  COMPOSE_PROJECT_NAME: s8-agendaturnos
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v6
+
+      - name: Validar Compose y construir la imagen
+        run: |
+          docker compose config --quiet
+          docker compose build portal
+
+      - name: Exportar la imagen
+        run: docker save s8-agendaturnos-portal:latest | gzip > agendaturnos.tar.gz
+
+      - name: Guardar la imagen como artefacto
+        uses: actions/upload-artifact@v7
+        with:
+          name: imagen-agendaturnos
+          path: agendaturnos.tar.gz
+          compression-level: 0
+          overwrite: true
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v6
+
+      - name: Descargar la imagen construida
+        uses: actions/download-artifact@v8
+        with:
+          name: imagen-agendaturnos
+
+      - name: Iniciar el portal y esperar el healthcheck
+        run: |
+          docker load -i agendaturnos.tar.gz
+          docker compose up -d --no-build --pull never --wait --wait-timeout 45
+
+      - name: Validar el contenido y las rutas HTTP
+        run: |
+          curl -fsS --max-time 10 http://localhost:8080/ -o inicio.html
+          grep -F 'Especialidades y horarios' inicio.html
+          grep -F 'Solicitud de hora' inicio.html
+
+          curl -fsS --max-time 10 http://localhost:8080/verificacion.html -o estado.html
+          grep -F 'Servicio disponible' estado.html
+
+          codigo=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' \
+            http://localhost:8080/ruta-inexistente.html)
+          echo "Ruta inexistente: HTTP $codigo"
+          test "$codigo" = "404"
+
+      - name: Mostrar logs si fallan las pruebas
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Limpiar el entorno de pruebas
+        if: always()
+        run: docker compose down
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v6
+
+      - name: Descargar la imagen probada
+        uses: actions/download-artifact@v8
+        with:
+          name: imagen-agendaturnos
+
+      - name: Desplegar en el runner de GitHub
+        run: |
+          docker load -i agendaturnos.tar.gz
+          docker compose up -d --no-build --pull never --wait --wait-timeout 45
+
+      - name: Verificar el estado del despliegue
+        run: |
+          docker compose ps
+          curl -fsS --max-time 10 http://localhost:8080/verificacion.html -o estado.html
+          grep -F 'Servicio disponible' estado.html
+
+      - name: Mostrar logs si falla el despliegue
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Limpiar el entorno de despliegue
+        if: always()
+        run: docker compose down

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgendaTurnos</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>AgendaTurnos</h1>
+    <p>Información y solicitud de horas médicas</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Especialidades y horarios</h2>
+      <ul class="horarios">
+        <li>
+          <strong>Medicina general</strong>
+          <span>Lunes y miércoles · 09:00 a 12:00</span>
+        </li>
+        <li>
+          <strong>Pediatría</strong>
+          <span>Martes y jueves · 10:00 a 13:00</span>
+        </li>
+        <li>
+          <strong>Kinesiología</strong>
+          <span>Viernes · 14:00 a 17:00</span>
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Solicitud de hora</h2>
+
+      <form id="solicitud">
+        <label for="especialidad">Especialidad</label>
+        <select id="especialidad" required>
+          <option value="">Selecciona una especialidad</option>
+          <option value="medicina">Medicina general</option>
+          <option value="pediatria">Pediatría</option>
+          <option value="kinesiologia">Kinesiología</option>
+        </select>
+
+        <label for="fecha">Fecha disponible</label>
+        <select id="fecha" required disabled>
+          <option value="">Selecciona una especialidad primero</option>
+        </select>
+
+        <label for="hora">Hora disponible</label>
+        <select id="hora" required disabled>
+          <option value="">Selecciona una fecha primero</option>
+        </select>
+
+        <button id="revisar" type="submit" disabled>Revisar solicitud</button>
+      </form>
+
+      <p id="resumen" class="resumen" role="status"></p>
+    </section>
+  </main>
+
+  <footer class="estado-servicio">
+    <a href="verificacion.html">Servicio disponible</a>
+  </footer>
+
+  <script>
+    const agenda = {
+      medicina: { dias: [1, 3], horas: ["09:00", "10:00", "11:00"] },
+      pediatria: { dias: [2, 4], horas: ["10:00", "11:00", "12:00"] },
+      kinesiologia: { dias: [5], horas: ["14:00", "15:00", "16:00"] }
+    };
+
+    const formulario = document.getElementById("solicitud");
+    const especialidad = document.getElementById("especialidad");
+    const fecha = document.getElementById("fecha");
+    const hora = document.getElementById("hora");
+    const revisar = document.getElementById("revisar");
+    const resumen = document.getElementById("resumen");
+
+    const formatoFecha = new Intl.DateTimeFormat("es-CL", {
+      weekday: "long",
+      day: "numeric",
+      month: "long"
+    });
+
+    especialidad.addEventListener("change", () => {
+      const disponibilidad = agenda[especialidad.value];
+
+      fecha.replaceChildren(new Option(
+        disponibilidad ? "Selecciona una fecha" : "Selecciona una especialidad primero",
+        ""
+      ));
+      fecha.disabled = !disponibilidad;
+
+      if (disponibilidad) {
+        const hoy = new Date();
+
+        for (let dias = 1; dias <= 14; dias++) {
+          const dia = new Date(hoy);
+          dia.setDate(hoy.getDate() + dias);
+
+          if (disponibilidad.dias.includes(dia.getDay())) {
+            fecha.add(new Option(formatoFecha.format(dia), String(dias)));
+          }
+        }
+      }
+
+      actualizarHoras();
+    });
+
+    function actualizarHoras() {
+      hora.replaceChildren(new Option(
+        fecha.value ? "Selecciona una hora" : "Selecciona una fecha primero",
+        ""
+      ));
+      hora.disabled = !fecha.value;
+
+      if (fecha.value) {
+        for (const bloque of agenda[especialidad.value].horas) {
+          hora.add(new Option(bloque, bloque));
+        }
+      }
+
+      revisar.disabled = true;
+      resumen.textContent = "";
+    }
+
+    fecha.addEventListener("change", actualizarHoras);
+
+    hora.addEventListener("change", () => {
+      revisar.disabled = !hora.value;
+      resumen.textContent = "";
+    });
+
+    formulario.addEventListener("submit", (evento) => {
+      evento.preventDefault();
+
+      const nombre = especialidad.selectedOptions[0].text;
+      const dia = fecha.selectedOptions[0].text;
+      resumen.textContent = `${nombre} · ${dia} a las ${hora.value}.`;
+    });
+  </script>
+</body>
+</html>
