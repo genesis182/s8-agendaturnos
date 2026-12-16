@@ -25,3 +25,4 @@ docker compose down
 - **Build:** valida Compose y construye la imagen Docker.
 - **Test:** inicia el contenedor y comprueba el portal, la ruta de verificación y el HTTP 404 de una ruta inexistente.
 - **Deploy:** ejecuta el despliegue simulado en GitHub Actions cuando un push a `main` supera las pruebas.
+- **Pull request:** ejecuta `build` y `test` para validar los cambios propuestos antes de integrarlos a `main`.
